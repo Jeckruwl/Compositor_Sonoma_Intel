@@ -195,7 +195,7 @@ cd ~/Compositor_Sonoma_Intel && xcodebuild -resolvePackageDependencies -project 
 Comando unico, solo Intel (più veloce, è quello che ti serve):
 
 ```bash
-cd ~/Compositor_Sonoma_Intel && xcodebuild build -project Compositor.xcodeproj -scheme Compositor -configuration Release -destination 'platform=macOS,arch=x86_64' -derivedDataPath DerivedData CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM="" ONLY_ACTIVE_ARCH=YES ARCHS=x86_64 REGISTER_APP_GROUPS=NO 2>&1 | tee ~/compositor-build.log | tail -5
+cd ~/Compositor_Sonoma_Intel && xcodebuild build -project Compositor.xcodeproj -scheme Compositor -configuration Release -destination 'platform=macOS,arch=x86_64' -derivedDataPath DerivedData CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM="" ONLY_ACTIVE_ARCH=YES ARCHS=x86_64 REGISTER_APP_GROUPS=NO SWIFT_COMPILATION_MODE=singlefile SWIFT_ENABLE_BATCH_MODE=NO 2>&1 | tee ~/compositor-build.log | python3 scripts/build-live-filter.py
 ```
 
 > **Devi leggere**, in fondo:
@@ -334,7 +334,7 @@ Mandami **tre cose**: il comando che hai lanciato, le ultime 20 righe di output,
 | `'...' is only available in macOS 26.0 or newer` | API sfuggita al controllo di disponibilità | Mandami file, riga e simbolo: la guardo io |
 | Canvas nero, o crash aprendo RGB Split / Liquify | texture Metal sulla GPU Intel | Mandami il crash report: è la parte che sto seguendo |
 | `BUILD FAILED` con `Command CodeSign failed` | firma | Aggiungi `CODE_SIGNING_ALLOWED=NO` al passo 6 (l'app parte lo stesso in locale) |
-| `BUILD FAILED` ma `grep "error:"` non trova **nulla**, e in `~/Library/Logs/DiagnosticReports/` c'è uno `swift-frontend-*.ips` | il **compilatore** è crashato, non il codice: il report nomina il file Swift in lavorazione | Nel repo è già stato tolto il caso noto (`AnyView` in `FloatingPanel.swift`). Se ne compare un altro, mandami il nome del file: va spezzato |
+| `BUILD FAILED` ma `grep "error:"` non trova **nulla**, e in `~/Library/Logs/DiagnosticReports/` c'è uno `swift-frontend-*.ips` | il **compilatore** è crashato, non il codice (SIGSEGV in SILGen) | Trova il file con `grep -o "\-primary-file [^ ]*\.swift" ~/compositor-build.log`. Se è un corpo `View` enorme, va spezzato; se è una classe generica che eredita da AppKit, va tolto il generico. Nel repo entrambi i casi sono già risolti |
 
 Il file `docs/build-intel-sonoma.md` nello stesso repository ha la parte discorsiva: requisiti,
 perché serve ogni modifica al codice e i limiti noti su Intel.

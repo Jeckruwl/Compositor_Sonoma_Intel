@@ -47,6 +47,26 @@ la build Apple silicon resta identica a prima, quella Intel usa `.managed` e all
 `synchronize` quando la CPU scrive una tile o rilegge i pixel (`synchronize` esce subito se la texture
 non è `.managed`, quindi su Apple silicon non costa nulla).
 
+### 2.1 I due ostacoli che sono venuti dopo, dal compilatore
+
+Il codice compilava? No: `swift-frontend` (Swift 6.2.4 di Xcode 26.3) **andava in crash** su questo
+progetto, con `EXC_BAD_ACCESS / SIGSEGV` e **nessun `error:` nel log** — quindi non un errore di
+codice, ma il compilatore che cadeva. Tre cose lo hanno risolto:
+
+| # | Cosa | Dove | Soluzione |
+|---|---|---|---|
+| 7 | Compilazione *whole-module* + *batch*: un solo processo per centinaia di file. Al crash non si sapeva **quale** file | `project.pbxproj` | `SWIFT_COMPILATION_MODE = singlefile`, `SWIFT_ENABLE_BATCH_MODE = NO` (un processo per file, e il crash nomina il file) |
+| 8 | `SILGen` in SIGSEGV su `IndicatorlessScrollView.swift`: una **sottoclasse di `NSScrollView` generica** con dentro un `NSHostingView<Content>` generico | `UI/IndicatorlessScrollView.swift` | Rappresentabile e classe non generici: `AnyView` viene creato nell'`init`, l'hosting view non è più generica |
+| 9 | Corpo `View` da 247 righe con uno `switch` a **25 rami** (albero di `_ConditionalContent` profondissimo) | `UI/FilterSheet.swift` | Spezzato in due `@ViewBuilder` (`filterControls` + `effectControls`), ognuno con `default: EmptyView()` |
+
+Come si riconosce un crash del compilatore, in pratica:
+
+1. `grep "error:" ~/compositor-build.log` **non stampa nulla**, ma il build è `FAILED`.
+2. In `~/Library/Logs/DiagnosticReports/` c'è uno `swift-frontend-*.ips` con `EXC_BAD_ACCESS SIGSEGV`.
+3. Il nome del file sta in `Program arguments` dello stack dump:
+   `grep -o "\-primary-file [^ ]*\.swift" ~/compositor-build.log`
+4. Si tocca **quel** file: corpo enorme → si spezza; classe generica di una classe AppKit → si toglie il generico.
+
 Nessun'altra API di macOS 26 risultava usata senza guardia: `onGeometryChange`,
 `onScrollGeometryChange`, `pointerStyle`, `onKeyPress`, `defaultWindowPlacement`, `NSCursor.frameResize`
 sono tutte disponibili da macOS 15 o prima.
