@@ -6,6 +6,9 @@ giri **nativamente (x86_64) su un Mac Intel con macOS 15.8.x**, come un MacBook 
 Il codice è già stato adattato in questo branch (`arena/12e9ae17-compositor-sonoma-intel`):
 qui trovi i requisiti, i passaggi e le verifiche.
 
+> Cerchi i comandi da incollare, uno per riga, con cosa leggere dopo ognuno?
+> È [docs/build-intel-passo-passo.md](build-intel-passo-passo.md).
+
 ---
 
 ## 1. Cosa serve, in breve
