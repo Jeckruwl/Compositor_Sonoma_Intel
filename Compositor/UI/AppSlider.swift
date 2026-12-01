@@ -98,12 +98,18 @@ struct SliderTrackView: View {
     @State private var lastKnobPress: Date?
 
     /// Solid while it rests; held, it turns to Liquid Glass and grows a little, as the system's knob does, so the
-    /// track shows through it. A soft shadow, not an outline, keeps it apart from a light track.
+    /// track shows through it. A soft shadow, not an outline, keeps it apart from a light track. Before macOS 26,
+    /// where there is no glass, a held knob is a fainter solid instead.
     private var knob: some View {
         let shape = RoundedRectangle(cornerRadius: SliderGeometry.knobSize.width / 2, style: .continuous)
         return Group {
             if grab != nil {
-                shape.fill(.clear).glassEffect(.clear, in: shape)
+                if #available(macOS 26.0, *) {
+                    shape.fill(.clear).glassEffect(.clear, in: shape)
+                } else {
+                    shape.fill(Color(white: 0.92).opacity(0.6))
+                        .shadow(color: .black.opacity(0.35), radius: 1, y: 0.5)
+                }
             } else {
                 shape.fill(Color(white: 0.92))
                     .shadow(color: .black.opacity(0.35), radius: 1, y: 0.5)

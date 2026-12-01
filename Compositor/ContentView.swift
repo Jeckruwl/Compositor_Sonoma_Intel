@@ -219,8 +219,13 @@ struct ContentView: View {
                     .disabled(session.isImporting || session.showsBusy || session.levels != nil)
                     .modifier(NewProjectDropTarget(workspace: applicationDelegate?.workspace))
             }
-            .sharedBackgroundVisibility(.hidden)
-            ToolbarSpacer(.fixed, placement: .navigation)
+            .hidingToolbarBackground()
+            // ToolbarSpacer is macOS 26's. Before it, a fixed spacer takes the same room.
+            if #available(macOS 26.0, *) {
+                ToolbarSpacer(.fixed, placement: .navigation)
+            } else {
+                ToolbarItem(placement: .navigation) { Spacer().frame(width: 8) }
+            }
             if let workspace = applicationDelegate?.workspace {
                 ToolbarItem(placement: .navigation) {
                     ProjectTabStrip(workspace: workspace)
@@ -229,11 +234,15 @@ struct ContentView: View {
                         // strip scrolls instead.
                         .frame(width: max(200, windowWidth - 352), height: 34, alignment: .center)
                 }
-                .sharedBackgroundVisibility(.hidden)
+                .hidingToolbarBackground()
             }
             // Absorb all remaining navigation-toolbar width before the zoom controls.
             // Without this spacer, the growing tab strip pushes the primary actions left.
-            ToolbarSpacer(.flexible, placement: .navigation)
+            if #available(macOS 26.0, *) {
+                ToolbarSpacer(.flexible, placement: .navigation)
+            } else {
+                ToolbarItem(placement: .navigation) { Spacer() }
+            }
             ToolbarItem(placement: .primaryAction) {
                 HStack(spacing: 6) {
                     Button("Fit") { session.fit() }
@@ -254,7 +263,7 @@ struct ContentView: View {
                 .buttonStyle(EditorToolbarPillStyle())
                 .disabled(session.document == nil)
             }
-            .sharedBackgroundVisibility(.hidden)
+            .hidingToolbarBackground()
         }
     }
 
@@ -487,6 +496,19 @@ extension View {
                 active ? stepper.listen(step: step) : stepper.stopListening()
             }
             .onDisappear { stepper.stopListening() }
+    }
+}
+
+/// Puts a toolbar item on the window's own background. On macOS 26 the toolbar draws a glass capsule behind each
+/// item and `sharedBackgroundVisibility` turns it off. Before that, items have no capsule to turn off.
+extension ToolbarContent {
+    @ToolbarContentBuilder
+    func hidingToolbarBackground() -> some ToolbarContent {
+        if #available(macOS 26.0, *) {
+            sharedBackgroundVisibility(.hidden)
+        } else {
+            self
+        }
     }
 }
 

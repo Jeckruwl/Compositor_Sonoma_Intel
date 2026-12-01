@@ -94,6 +94,10 @@ AI apps that speak MCP, such as ChatGPT, Claude and Claude Code, can work in Com
 - macOS 26.0 or later on a Mac with Apple silicon
 - Xcode 26 or later (to build from source)
 
+This branch adds an Intel build: the app is built universal (arm64 and x86_64) from macOS 15 up, so it
+runs on an Intel Mac. See [docs/build-intel-sonoma.md](docs/build-intel-sonoma.md) for the requirements
+and the steps.
+
 ## Translations
 
 Compositor is English only for now, and translation pull requests aren't being accepted. It's maintained by one person, every new string would need translating from then on, and translations in languages I don't read can't be reviewed. I'll revisit this once the app settles; until then, please don't open localization PRs.

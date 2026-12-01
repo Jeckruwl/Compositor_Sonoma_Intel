@@ -72,12 +72,16 @@ nonisolated final class MetalDispersion: @unchecked Sendable {
         let width = pixels.width, height = pixels.height
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: width, height: height, mipmapped: false)
         descriptor.usage = [.shaderRead, .shaderWrite]
-        descriptor.storageMode = .shared
+        // The pixels go up here and come back down below, so both textures live where the CPU and the GPU can each
+        // reach them, and the two steps are synchronized either side of the pass: no work either way where they share
+        // one memory.
+        descriptor.storageMode = MetalStorage.texture
         guard let source = device.makeTexture(descriptor: descriptor), let destination = device.makeTexture(descriptor: descriptor),
               let command = queue.makeCommandBuffer(), let encoder = command.makeComputeCommandEncoder()
         else { throw ExportError.render }
         let region = MTLRegionMake2D(0, 0, width, height)
         source.replace(region: region, mipmapLevel: 0, withBytes: data, bytesPerRow: pixels.bytesPerRow)
+        synchronize(source)
         if parameters.smear > 1 {
             // The streaks into a half-float copy padded by the spectrum's reach, then the spectrum from it.
             let pad = Self.spread(parameters, over: CGRect(x: 0, y: 0, width: width, height: height)).rounded(.up) + 2
@@ -100,7 +104,19 @@ nonisolated final class MetalDispersion: @unchecked Sendable {
         command.commit()
         command.waitUntilCompleted()
         guard command.status == .completed else { throw command.error ?? ExportError.render }
+        synchronize(destination, wait: true)
         destination.getBytes(data, bytesPerRow: pixels.bytesPerRow, from: region, mipmapLevel: 0)
+    }
+
+    /// Sends what the CPU wrote in `texture` to the GPU's copy, and, after a pass, its result back to the CPU's: what
+    /// a `.managed` texture needs on a Mac without unified memory, where the two copies are kept apart.
+    private func synchronize(_ texture: MTLTexture, wait: Bool = false) {
+        guard texture.storageMode == .managed, let buffer = queue.makeCommandBuffer(),
+              let blit = buffer.makeBlitCommandEncoder() else { return }
+        blit.synchronize(resource: texture)
+        blit.endEncoding()
+        buffer.commit()
+        if wait { buffer.waitUntilCompleted() }
     }
 
     /// Runs the dispersion from `source` into `destination` in `encoder`'s command buffer, which the caller commits.

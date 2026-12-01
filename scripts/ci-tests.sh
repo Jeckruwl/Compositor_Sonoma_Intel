@@ -38,7 +38,7 @@ run() {
   local name=$1; shift
   rm -rf "$name.xcresult" "$name.stuck"
   ( start=$SECONDS
-    xcodebuild test-without-building -xctestrun "$XCTESTRUN" -destination 'platform=macOS,arch=arm64' \
+    xcodebuild test-without-building -xctestrun "$XCTESTRUN" -destination 'platform=macOS' \
       -resultBundlePath "$name.xcresult" "$@" > "$name.log" 2>&1 &
     test=$!
     # Checks every few seconds, so it ends soon after the batch does.

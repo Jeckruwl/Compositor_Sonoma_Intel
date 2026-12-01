@@ -53,10 +53,23 @@ struct CompositorSettingsView: View {
         .frame(width: 560, height: 580)
         .panelSurface()
         .panelTitle("Settings")
-        .toolbar(removing: .title)
-        // The toolbar's glass blurred the header drawn under it.
-        .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+        .plainTitleBar()
         .background(SettingsWindowMarker())
+    }
+}
+
+private extension View {
+    /// The panel draws its own title bar, so the window's is emptied: no title, and no toolbar behind it. Both are
+    /// macOS 26 API; earlier systems show the window's title bar as they otherwise would, over the panel's header.
+    @ViewBuilder
+    func plainTitleBar() -> some View {
+        if #available(macOS 26.0, *) {
+            // The toolbar's glass blurred the header drawn under it.
+            self.toolbar(removing: .title)
+                .toolbarBackgroundVisibility(.hidden, for: .windowToolbar)
+        } else {
+            self
+        }
     }
 }
 
