@@ -246,6 +246,45 @@ codesign -dv --verbose=2 ~/Compositor_Sonoma_Intel/DerivedData/Build/Products/Re
 
 ---
 
+## PASSO 7.5 — Se all'avvio muore subito: `Library not loaded: @rpath/Sparkle.framework`
+
+Sintomo: doppio click e l'app non compare mai. In `~/Library/Logs/DiagnosticReports/` un report
+`Compositor-*.ips` con `EXC_CRASH / SIGABRT` e, in `TERMINAZIONE`, una riga così:
+
+```
+Library not loaded: @rpath/Sparkle.framework/Versions/B/Sparkle
+Reason: ... code signature ... not valid for use in process:
+        mapping process and mapped file (non-platform) have different Team IDs
+```
+
+Non è un crash dell'app: **`dyld` la uccide prima che parta**. L'app è firmata *ad-hoc* (nessuna
+identità), il framework Sparkle dentro di lei porta la firma della *Sparkle Project*: con
+l'hardened runtime macOS rifiuta di caricare codice di un'altra squadra.
+
+**Soluzione, se non ti serve l'aggiornamento automatico** (e non ti serve: l'appcast ufficiale
+parte da macOS 26): togli Sparkle da questa copia del repo.
+
+```bash
+cd ~/Compositor_Sonoma_Intel && python3 scripts/no-sparkle-local.py
+```
+
+> **Devi leggere:** un elenco di `fatto: ...` e `17 modifiche`. Poi ricompila con il comando del
+> passo 6. L'app si apre; in *Impostazioni › Updates* resta la versione installata e un pulsante
+> che porta alle release su GitHub.
+
+Per tornare al progetto originale con Sparkle:
+
+```bash
+cd ~/Compositor_Sonoma_Intel && git checkout -- Compositor Compositor.xcodeproj
+```
+
+> Se preferisci **tenere** Sparkle, l'alternativa è firmare l'app con un'identità vera (un Apple ID
+> gratuito basta: `CODE_SIGN_IDENTITY="Apple Development" DEVELOPMENT_TEAM=XXXXXXX`), che però
+> richiede Xcode › Settings › Accounts e una sessione con Apple. Lo script è più rapido e non tocca
+> account.
+
+---
+
 ## PASSO 8 — Avvia
 
 ```bash
