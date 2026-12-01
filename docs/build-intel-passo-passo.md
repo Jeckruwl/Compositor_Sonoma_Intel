@@ -334,6 +334,7 @@ Mandami **tre cose**: il comando che hai lanciato, le ultime 20 righe di output,
 | `'...' is only available in macOS 26.0 or newer` | API sfuggita al controllo di disponibilità | Mandami file, riga e simbolo: la guardo io |
 | Canvas nero, o crash aprendo RGB Split / Liquify | texture Metal sulla GPU Intel | Mandami il crash report: è la parte che sto seguendo |
 | `BUILD FAILED` con `Command CodeSign failed` | firma | Aggiungi `CODE_SIGNING_ALLOWED=NO` al passo 6 (l'app parte lo stesso in locale) |
+| `BUILD FAILED` ma `grep "error:"` non trova **nulla**, e in `~/Library/Logs/DiagnosticReports/` c'è uno `swift-frontend-*.ips` | il **compilatore** è crashato, non il codice: il report nomina il file Swift in lavorazione | Nel repo è già stato tolto il caso noto (`AnyView` in `FloatingPanel.swift`). Se ne compare un altro, mandami il nome del file: va spezzato |
 
 Il file `docs/build-intel-sonoma.md` nello stesso repository ha la parte discorsiva: requisiti,
 perché serve ogni modifica al codice e i limiti noti su Intel.
