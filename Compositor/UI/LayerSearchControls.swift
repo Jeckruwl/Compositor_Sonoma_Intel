@@ -151,7 +151,7 @@ struct LayersHeader: View {
                 get: { session.layerTypeFilter.isEmpty },
                 set: { on in if on { session.clearLayerTypeFilter() } }
             ))
-            .labelReservedIconWidth(16)
+            .reservingIconWidth()
             .accessibilityIdentifier("layerFilterAll")
             Divider()
             ForEach(LayerType.allCases.filter { $0 != .selected }, id: \.self) { typeToggle($0) }
@@ -166,7 +166,7 @@ struct LayersHeader: View {
             get: { session.layerTypeFilter.contains(kind) },
             set: { on in if on { session.layerTypeFilter.insert(kind) } else { session.layerTypeFilter.remove(kind) } }
         ))
-        .labelReservedIconWidth(16)
+        .reservingIconWidth()
         .accessibilityLabel(kind.filterLabel)
         .accessibilityIdentifier(kind.accessibilityID)
     }
@@ -245,6 +245,19 @@ private struct PlainSearchText: NSViewRepresentable {
                 (control as? NSTextField)?.stringValue = ""
             }
             return true
+        }
+    }
+}
+
+private extension View {
+    /// Lines each toggle's label up past its icon: a fixed column for the icon, as `labelReservedIconWidth` does from
+    /// macOS 26. Before it, the toggle draws as the system does, icon and label close together.
+    @ViewBuilder
+    func reservingIconWidth() -> some View {
+        if #available(macOS 26.0, *) {
+            labelReservedIconWidth(16)
+        } else {
+            self
         }
     }
 }

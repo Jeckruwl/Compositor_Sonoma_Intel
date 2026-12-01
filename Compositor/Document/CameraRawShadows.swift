@@ -54,8 +54,17 @@ nonisolated enum CameraRawShadows {
         while index < points.count - 2 && value > points[index + 1].0 { index += 1 }
         let (low, lower) = points[index], (high, upper) = points[index + 1]
         let t = Float((value - low) / (high - low))
+        // Written out one array at a time: as one nested `map` over two optionals, the type checker on the Intel
+        // build runs past its limit and fails the file rather than the expression.
         let count = tables.coefficients[set][0].count
-        return (0..<count).map { i in (lower?[i] ?? 0) * (1 - t) + (upper?[i] ?? 0) * t }
+        var blended = [Float]()
+        blended.reserveCapacity(count)
+        for i in 0..<count {
+            let lowerValue = lower?[i] ?? 0
+            let upperValue = upper?[i] ?? 0
+            blended.append(lowerValue * (1 - t) + upperValue * t)
+        }
+        return blended
     }
 
     /// Runs Shadows at `amount` over 8-bit premultiplied RGBA. `scale` is pixels here per layer pixel, so a preview

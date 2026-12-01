@@ -306,7 +306,10 @@ nonisolated enum PixelFilter {
         let width = job.image.width, height = job.image.height
         let context = try BrushRaster.context(width: width, height: height, mask: false)
         BrushRaster.draw(job.image, in: CGRect(x: 0, y: 0, width: width, height: height), mask: false, context: context)
-        let distance = settings.rgbSplitDistance * job.scale, blur = settings.rgbSplitBlur * job.scale
+        // Doubles throughout: `job.scale` is a CGFloat, and mixing the two in one expression is what the Intel build's
+        // type checker stopped on.
+        let scale = Double(job.scale)
+        let distance = settings.rgbSplitDistance * scale, blur = settings.rgbSplitBlur * scale
         guard distance > 0 || blur > 0 else { return job.image }
         guard let gpu = MetalDispersion.shared else { throw ExportError.render }
         // The center and reach, from the document into this image's pixels (rows top-down).
@@ -322,8 +325,9 @@ nonisolated enum PixelFilter {
             // Rows run top-down here, so up on screen is a smaller row.
             direction: SIMD2(Float(cos(angle)), Float(-sin(angle))),
             distance: Float(distance), blur: Float(blur), reach: Float(reach), radial: settings.rgbSplitRadial ? 1 : 0,
-            sides: (sides.contains(.left) ? 1 : 0) | (sides.contains(.right) ? 2 : 0) | (sides.contains(.top) ? 4 : 0)
-                | (sides.contains(.bottom) ? 8 : 0),
+            // Each side is one bit of a UInt32; an Int here is a type error the Intel build reports first.
+            sides: (sides.contains(.left) ? UInt32(1) : 0) | (sides.contains(.right) ? UInt32(2) : 0)
+                | (sides.contains(.top) ? UInt32(4) : 0) | (sides.contains(.bottom) ? UInt32(8) : 0),
             spectral: distance > 0 ? UInt32(min(32, max(3, Int(spread)))) : 1,
             smear: blur > 0 ? UInt32(min(24, max(2, Int(smear / 2)))) : 1))
         guard let image = context.makeImage() else { throw ExportError.render }
