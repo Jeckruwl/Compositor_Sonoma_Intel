@@ -57,8 +57,11 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
         // that option makes AppKit measure the SwiftUI view during its constraint pass,
         // and SwiftUI's measurement invalidates layout re-entrantly, which AppKit treats
         // as a fatal exception.
-        let host = NSHostingView(rootView: AnyView(content.roundedControls().panelSurface()
-            .toggleStyle(.checkbox).panelTitle(title)))
+        // No `AnyView`: its initializer has to solve the whole modifier chain against an
+        // existential, and the Intel build's type checker went down on it. The chain is built
+        // in two named steps instead, each with its own concrete type.
+        let surface = content.roundedControls().panelSurface().toggleStyle(.checkbox)
+        let host = NSHostingView(rootView: PanelTitledContent(content: surface, title: title))
         // Docked panels fill the window we size. An intrinsic SwiftUI height of zero (a scroll view
         // waiting for a proposed height) must not collapse the content.
         if placement == .dockedToMainWindowRight {
@@ -207,4 +210,12 @@ final class FloatingPanelController: NSObject, NSWindowDelegate {
     static func refocus(_ identifier: NSUserInterfaceItemIdentifier) {
         NSApp.windows.first { $0.identifier == identifier && $0.isVisible }?.makeKey()
     }
+}
+
+/// A panel's content under its title: what `panelTitle` draws, in a view whose type the
+/// hosting view can name without going through `AnyView`.
+private struct PanelTitledContent<Content: View>: View {
+    let content: Content
+    let title: String
+    var body: some View { content.panelTitle(title) }
 }
