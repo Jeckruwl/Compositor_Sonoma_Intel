@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """A live, readable view of an xcodebuild run: which file is compiling right now,
-errors the moment they appear, and a heartbeat when the compiler goes quiet.
+errors the moment they appear, a heartbeat while the compiler is quiet, and — if
+the compiler itself dies — the file it was working on.
 
-Reads xcodebuild's own output on stdin; the full log is still written by `tee`.
+Reads xcodebuild's output on stdin; `tee` still writes the complete log.
 """
 import os
 import re
@@ -17,11 +18,13 @@ if not sys.stdout.isatty():
     RED = YEL = GRN = CYA = DIM = OFF = ""
 
 SWIFT = re.compile(r"([A-Za-z0-9_+@-]+\.swift)\b")
+PRIMARY = re.compile(r"-primary-file\s+(\S+\.swift)")
 seen = set()
 errors = 0
 warnings = 0
 last = None
-crash = False
+in_dump = 0
+crashed = False
 
 
 def clock():
@@ -35,8 +38,28 @@ def emit(text):
 
 
 def handle(raw):
-    global warnings, errors, last, crash
+    global warnings, errors, last, in_dump, crashed
     line = raw.rstrip("\n")
+
+    # A compiler crash prints a "Stack dump" whose "Program arguments" line names the
+    # -primary-file it was working on. That name is the answer to "which file?".
+    if in_dump:
+        if "Program arguments" in line or (in_dump == 1 and line.strip()):
+            m = PRIMARY.search(line)
+            if m:
+                crashed = True
+                emit("\n  %s‼ IL COMPILATORE È MORTO SU:%s %s" % (RED, OFF, m.group(1)))
+                emit("  %s   (era il file %d-esimo del build)%s" % (DIM, len(seen), OFF))
+        in_dump += 1
+        if in_dump > 8:
+            in_dump = 0
+        return
+
+    if "Stack dump" in line:
+        in_dump = 1
+        emit("\n  %s‼ stack dump del compilatore, cerco il file…%s" % (RED, OFF))
+        return
+
     if not line.strip():
         return
     if "error:" in line:
@@ -50,30 +73,30 @@ def handle(raw):
         elif warnings == 21:
             emit("  %s⚠ altri warning solo nel log completo%s" % (YEL, OFF))
         return
-    if "Segmentation fault" in line or "signal" in line.lower():
-        crash = True
+    if "Segmentation fault" in line or "illegal instruction" in line.lower():
+        crashed = True
         emit("  %s‼ %s%s" % (RED, line.strip()[:240], OFF))
         return
     if "** BUILD SUCCEEDED **" in line:
-        emit("\n  %s✔ BUILD SUCCEEDED%s" % (GRN, OFF))
+        emit("\n  %s✔ BUILD SUCCEEDED%s  %s%s · %d file Swift · %d warning%s" % (
+            GRN, OFF, DIM, clock(), len(seen), warnings, OFF))
         return
     if "** BUILD FAILED **" in line:
-        emit("\n  %s✗ BUILD FAILED%s" % (RED, OFF))
-        return
-    found = SWIFT.findall(line)
-    if found and ("Compiling" in line or "CompileSwift" in line):
-        for f in found:
-            seen.add(f)
-        last = found[0]
-        more = " (+%d)" % (len(found) - 1) if len(found) > 1 else ""
-        emit("  %s%s%s %s%s%s %s%s  %s%d file%s" % (
-            DIM, clock(), OFF, CYA, "▸", OFF, last, more, DIM, len(seen), OFF))
+        emit("\n  %s✗ BUILD FAILED%s  %s%s · %d file Swift · %d errori · %d warning%s" % (
+            RED, OFF, DIM, clock(), len(seen), errors, warnings, OFF))
         return
     if re.search(r"\bLd\b", line):
         emit("  %s%s%s %scollegamento (link)%s" % (DIM, clock(), OFF, CYA, OFF))
         return
-    if "CodeSign" in line and "compositor" in line.lower():
-        emit("  %s%s%s firma dell'app" % (DIM, clock(), OFF))
+    found = SWIFT.findall(line)
+    if found and ("Compiling" in line or "CompileSwift" in line):
+        new = [f for f in found if f not in seen]
+        seen.update(found)
+        if new or last is None:
+            last = new[0] if new else last
+            label = ", ".join(new) if new else found[0]
+            emit("  %s%s%s %s▸%s %s  %s%d file%s" % (
+                DIM, clock(), OFF, CYA, OFF, label, DIM, len(seen), OFF))
         return
 
 
@@ -85,10 +108,8 @@ def main():
         except InterruptedError:
             break
         if not ready:
-            if last:
-                emit("  %s… %s ancora in compilazione: %s%s" % (DIM, clock(), last, OFF))
-            else:
-                emit("  %s… %s in attesa del compilatore%s" % (DIM, clock(), OFF))
+            if last and not crashed:
+                emit("  %s… %s ancora su %s%s" % (DIM, clock(), last, OFF))
             continue
         try:
             chunk = os.read(0, 1 << 16)
@@ -102,8 +123,9 @@ def main():
             handle(raw.decode("utf-8", "replace"))
     if buf:
         handle(buf.decode("utf-8", "replace"))
-    emit("  %s%s%s %d file Swift, %d errori, %d warning" % (
-        DIM, clock(), OFF, len(seen), errors, warnings))
+    if not crashed:
+        emit("  %s%s%s %d file Swift, %d errori, %d warning" % (
+            DIM, clock(), OFF, len(seen), errors, warnings))
 
 
 if __name__ == "__main__":
