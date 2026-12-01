@@ -4,6 +4,9 @@ Ogni passo è **un comando su una riga** da incollare nel Terminale, seguito da 
 se è andato bene e da cosa fare se non torna.
 
 Macchina di riferimento: MacBook Pro Intel (x86_64), **macOS 15.8.x**, solo Command Line Tools.
+
+> Con le sole Command Line Tools (`swift --version` dice `Swift 6.1.x`) **nessun** comando `xcode*` funziona,
+> `-runFirstLaunch` compreso: si fermano tutti sullo stesso errore. Prima si installa Xcode (passi 2 e 3).
 Durata totale: **2–4 ore**, quasi tutta attesa di download e compilazione.
 
 Apri il Terminale (⌘Spazio → "Terminale") e lavora da casa (`~`).
@@ -323,7 +326,7 @@ Mandami **tre cose**: il comando che hai lanciato, le ultime 20 righe di output,
 
 | Messaggio | Significato | Rimedio |
 |---|---|---|
-| `requires Xcode, but active developer directory ... is a command line tools instance` | Xcode non installato o non selezionato | Passo 3 |
+| `requires Xcode, but active developer directory ... is a command line tools instance` (anche con `sudo` e anche su `-runFirstLaunch`) | Xcode non è installato: le CLT non hanno `xcodebuild`, `-runFirstLaunch` né l'SDK macOS 26 | Passo 2 e 3. `swift --version` che dice `Swift 6.1.x` conferma che ci sono solo le CLT |
 | `Xcode 26.x requires macOS Tahoe 26.2` | Xcode 26.4+ su Sequoia | Installa la 26.3 Universal |
 | `Signing for "Compositor" requires a development team` | manca `DEVELOPMENT_TEAM=""` nel comando | Ripeti il passo 6 completo |
 | `No such module 'Sparkle'` | pacchetti non risolti | Passo 5 |
