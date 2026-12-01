@@ -62,6 +62,24 @@ git checkout arena/12e9ae17-compositor-sonoma-intel
 
 ### 3.2 Installa Xcode 26.3 (Universal)
 
+**Se `xcodebuild -version` risponde** `xcode-select: error: tool 'xcodebuild' requires Xcode, but active
+developer directory ... is a command line tools instance`, i Command Line Tools non bastano: manca Xcode
+oppure è installato ma non selezionato. Le sole CLT non compilano un `.xcodeproj` (SwiftPM per Sparkle,
+`actool` per l'icona, `ibtool`, i target di test). Diagnosi:
+
+```bash
+ls -d /Applications/Xcode*.app 2>/dev/null   # c'è già Xcode, magari solo da selezionare?
+xcode-select -p                              # dove punta il toolchain attivo
+sw_vers -productVersion                      # deve essere 15.x
+df -h /                                      # servono ~40 GB liberi per Xcode + DerivedData
+```
+
+Se Xcode c'è già ma il toolchain punta alle CLT:
+
+```bash
+sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+```
+
 Su macOS 15.8.3 la versione più recente che **si avvia** è la 26.3. Scarica il file **Universal**
 (`Xcode_26.3_Universal.xip`), non quello solo Apple silicon, da
 <https://developer.apple.com/download/all> (serve un Apple ID gratuito).
@@ -181,6 +199,7 @@ Per girare solo una suite: aggiungi `-only-testing:CompositorTests/LayerTests`.
 
 | Sintomo | Causa | Rimedio |
 |---|---|---|
+| `xcodebuild` → `requires Xcode, but active developer directory ... is a command line tools instance` | Solo Command Line Tools, o Xcode non selezionato | Installa la 26.3 Universal e `sudo xcode-select -s /Applications/Xcode.app/Contents/Developer` (vedi 3.2) |
 | `requires macOS Tahoe 26.2` all'avvio di Xcode | Xcode 26.4+ | Installa la 26.3 Universal e `xcode-select` su quella |
 | `'glassEffect' is only available in macOS 26.0` | Guardia mancante | Usa il pattern `if #available(macOS 26.0, *)` già presente nei file citati |
 | `no shared texture support` / canvas nero / crash Metal | `storageMode = .shared` su GPU Intel | Già risolto: `.managed` + `synchronize`. Controlla di essere sul branch giusto |
