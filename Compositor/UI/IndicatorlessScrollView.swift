@@ -3,30 +3,34 @@ import SwiftUI
 
 /// The tool rail scrolls when it overflows without showing or reserving space
 /// for a macOS scroller, even when the system setting always shows scroll bars.
-struct IndicatorlessScrollView<Content: View>: NSViewRepresentable {
-    @ViewBuilder let content: () -> Content
+///
+/// Not generic, on purpose. This project's Intel build took `swift-frontend` down
+/// with a SIGSEGV on this file, twice, in `SILGen`: first with the container class
+/// nested in a generic struct, then with the class hoisted out but still generic.
+/// A generic subclass of an AppKit class is the shape it cannot handle here — it
+/// passes its content to `NSHostingView` as `AnyView` instead, which costs one
+/// layer of boxed views and nothing else at this size.
+struct IndicatorlessScrollView: NSViewRepresentable {
+    let content: () -> AnyView
 
-    func makeNSView(context: Context) -> IndicatorlessScrollContainer<Content> {
+    init<Content: View>(@ViewBuilder content: @escaping () -> Content) {
+        self.content = { AnyView(content()) }
+    }
+
+    func makeNSView(context: Context) -> IndicatorlessScrollContainer {
         IndicatorlessScrollContainer(rootView: content())
     }
 
-    func updateNSView(_ view: IndicatorlessScrollContainer<Content>, context: Context) {
+    func updateNSView(_ view: IndicatorlessScrollContainer, context: Context) {
         view.update(rootView: content())
     }
 }
 
 /// A scroll view sized to its content, with no scrollers and no reserved space.
-///
-/// Its own top-level type rather than a class nested in `IndicatorlessScrollView`:
-/// a class nested in a generic struct, borrowing that struct's `Content` to hold an
-/// `NSHostingView<Content>`, is the shape this project's Intel build took the
-/// compiler down on — a SIGSEGV inside `swift-frontend` with no error printed, on
-/// this file. Hoisted out, every type it uses states its own constraint.
-final class IndicatorlessScrollContainer<Content: View>: NSScrollView {
-    private let host: NSHostingView<Content>
+final class IndicatorlessScrollContainer: NSScrollView {
+    private let host = NSHostingView(rootView: AnyView(EmptyView()))
 
-    init(rootView: Content) {
-        host = NSHostingView(rootView: rootView)
+    init(rootView: AnyView) {
         super.init(frame: .zero)
         drawsBackground = false
         borderType = .noBorder
@@ -34,6 +38,7 @@ final class IndicatorlessScrollContainer<Content: View>: NSScrollView {
         hasHorizontalScroller = false
         horizontalScrollElasticity = .none
         documentView = host
+        host.rootView = rootView
         updateDocumentSize()
     }
 
@@ -44,7 +49,7 @@ final class IndicatorlessScrollContainer<Content: View>: NSScrollView {
         updateDocumentSize()
     }
 
-    func update(rootView: Content) {
+    func update(rootView: AnyView) {
         host.rootView = rootView
         host.invalidateIntrinsicContentSize()
         updateDocumentSize()
