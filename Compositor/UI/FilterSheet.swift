@@ -18,182 +18,8 @@ struct FilterSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            switch edit?.kind ?? .gaussianBlur {
-            case .curves:
-                CurvesControls(settings: Binding(get: { settings.curves }, set: { new in update { $0.curves = new } }))
-            case .exposure:
-                control("Exposure", \.exposure.exposure, range: ExposureSettings.exposureRange, unit: "", decimals: 2, logarithmic: false)
-                control("Offset", \.exposure.offset, range: ExposureSettings.offsetRange, unit: "", decimals: 4, logarithmic: false)
-                control("Gamma", \.exposure.gamma, range: ExposureSettings.gammaRange, unit: "", decimals: 2, logarithmic: true)
-            case .gradientMap:
-                GradientMapControls(settings: Binding(get: { settings.gradientMap }, set: { new in update { $0.gradientMap = new } }),
-                                    pick: { session.openGradientMapColorPicker(highlights: $0) })
-            case .blackWhite:
-                // Each slider says how bright that family of colors becomes, as Photoshop's do.
-                control("Reds", \.blackWhite.reds, range: BlackWhiteSettings.range, unit: "%", decimals: 0, logarithmic: false, track: .luminance(0))
-                control("Yellows", \.blackWhite.yellows, range: BlackWhiteSettings.range, unit: "%", decimals: 0, logarithmic: false, track: .luminance(60))
-                control("Greens", \.blackWhite.greens, range: BlackWhiteSettings.range, unit: "%", decimals: 0, logarithmic: false, track: .luminance(120))
-                control("Cyans", \.blackWhite.cyans, range: BlackWhiteSettings.range, unit: "%", decimals: 0, logarithmic: false, track: .luminance(180))
-                control("Blues", \.blackWhite.blues, range: BlackWhiteSettings.range, unit: "%", decimals: 0, logarithmic: false, track: .luminance(240))
-                control("Magentas", \.blackWhite.magentas, range: BlackWhiteSettings.range, unit: "%", decimals: 0, logarithmic: false, track: .luminance(300))
-                Toggle("Tint", isOn: flag(\.blackWhite.tint))
-                    .help("Color the result while keeping its tones, for a sepia or a cyanotype")
-                if settings.blackWhite.tint {
-                    control("Hue", \.blackWhite.tintHue, range: 0...360, unit: "°", decimals: 0, logarithmic: false, track: .plain)
-                    control("Saturation", \.blackWhite.tintSaturation, range: 0...100, unit: "%", decimals: 0, logarithmic: false,
-                            track: .saturation(settings.blackWhite.tintHue))
-                }
-            case .cameraRaw:
-                CameraRawControls(session: session)
-                    .frame(maxHeight: .infinity, alignment: .top)
-            case .colorBalance:
-                Text("Shadows").font(.headline)
-                control("Cyan / Red", \.colorBalance.shadowCyanRed, range: ColorBalanceSettings.range, unit: "", decimals: 0, logarithmic: false, track: Self.cyanRedTrack)
-                control("Magenta / Green", \.colorBalance.shadowMagentaGreen, range: ColorBalanceSettings.range, unit: "", decimals: 0, logarithmic: false, track: Self.magentaGreenTrack)
-                control("Yellow / Blue", \.colorBalance.shadowYellowBlue, range: ColorBalanceSettings.range, unit: "", decimals: 0, logarithmic: false, track: Self.yellowBlueTrack)
-                Text("Midtones").font(.headline)
-                control("Cyan / Red", \.colorBalance.midCyanRed, range: ColorBalanceSettings.range, unit: "", decimals: 0, logarithmic: false, track: Self.cyanRedTrack)
-                control("Magenta / Green", \.colorBalance.midMagentaGreen, range: ColorBalanceSettings.range, unit: "", decimals: 0, logarithmic: false, track: Self.magentaGreenTrack)
-                control("Yellow / Blue", \.colorBalance.midYellowBlue, range: ColorBalanceSettings.range, unit: "", decimals: 0, logarithmic: false, track: Self.yellowBlueTrack)
-                Text("Highlights").font(.headline)
-                control("Cyan / Red", \.colorBalance.highlightCyanRed, range: ColorBalanceSettings.range, unit: "", decimals: 0, logarithmic: false, track: Self.cyanRedTrack)
-                control("Magenta / Green", \.colorBalance.highlightMagentaGreen, range: ColorBalanceSettings.range, unit: "", decimals: 0, logarithmic: false, track: Self.magentaGreenTrack)
-                control("Yellow / Blue", \.colorBalance.highlightYellowBlue, range: ColorBalanceSettings.range, unit: "", decimals: 0, logarithmic: false, track: Self.yellowBlueTrack)
-                Toggle("Preserve Luminosity", isOn: flag(\.colorBalance.preserveLuminosity))
-                    .help("Put each pixel's brightness back afterwards, so only the color moves")
-            case .grain:
-                control("Amount", \.grain.amount, range: GrainSettings.amountRange, unit: "", decimals: 0, logarithmic: false)
-                control("Size", \.grain.size, range: GrainSettings.sizeRange, unit: "px", decimals: 1, logarithmic: true)
-                control("Roughness", \.grain.roughness, range: GrainSettings.roughnessRange, unit: "", decimals: 0, logarithmic: false)
-            case .removeBackground:
-                Text("Hide the background behind a layer mask, keeping the foreground subjects. The pixels stay, so the background can be painted back at any time.")
-                    .fixedSize(horizontal: false, vertical: true)
-                CompositorSegmentedPicker("Quality", selection: Binding(get: { settings.backgroundQuality },
-                                                     set: { new in update { $0.backgroundQuality = new } }),
-                                         options: BackgroundQuality.allCases) {
-                    Text($0.rawValue)
-                }
-                .help("Basic is quick; Advanced refines the mask against the layer's own detail, for hair and fur")
-                if settings.backgroundQuality == .advanced {
-                    control("Refine", \.refineEdges, range: 0...40, unit: "px", decimals: 0, logarithmic: false)
-                        .help("Pull the mask onto the image's own edges, which recovers hair and fur")
-                    control("Contrast", \.matteContrast, range: 0...100, unit: "%", decimals: 0, logarithmic: false)
-                        .help("Clear the haze that leaves background showing through thin areas")
-                    control("Shift Edge", \.shiftEdge, range: -10...10, unit: "px", decimals: 0, logarithmic: false)
-                        .help("Shrink the mask to drop the rim of background color around the subject, or grow it")
-                }
-            case .contentAwareFill:
-                Text("Fill the selection using surrounding pixels from this layer.")
-                    .fixedSize(horizontal: false, vertical: true)
-            case .gaussianBlur:
-                control("Radius", \.radius, range: 0.1...250, unit: "px", decimals: 1, logarithmic: true)
-                Toggle("Preserve Transparency", isOn: flag(\.preserveTransparency))
-                    .help("Blur only the colors, keeping the layer's outline and transparency as they are")
-            case .progressiveBlur:
-                Text("Click and drag two points on canvas")
-                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: 10) {
-                    Text("Shape")
-                    CompositorSegmentedPicker("Shape", selection: flag(\.progressiveRadial),
-                                             options: [false, true]) {
-                        $0 ? Text("Radial") : Text("Linear")
-                    }.fixedSize()
-                    .help("Linear blurs along the line; Radial keeps the start sharp and blurs outwards")
-                }
-                control("From", \.progressiveFrom, range: 0...250, unit: "px", decimals: 1, logarithmic: false)
-                    .help("The blur where the line starts")
-                control("To", \.progressiveTo, range: 0...250, unit: "px", decimals: 1, logarithmic: false)
-                    .help("The blur where the line ends, and past it")
-                Toggle("Invert", isOn: flag(\.progressiveInverted))
-                    .help("Swap From and To: blur the start and sharpen toward the end")
-            case .rgbSplit:
-                HStack(spacing: 10) {
-                    Text("Shape")
-                    CompositorSegmentedPicker("Shape", selection: flag(\.rgbSplitRadial),
-                                             options: [false, true]) {
-                        $0 ? Text("Radial") : Text("Linear")
-                    }.fixedSize()
-                    .help("Linear splits along one direction; Radial splits outwards from a center, sharp there")
-                }
-                if settings.rgbSplitRadial {
-                    Text("Click or drag on the canvas to move the center")
-                        .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                }
-                control("Distance", \.rgbSplitDistance, range: 0...200, unit: "px", decimals: 0, logarithmic: false)
-                    .help("How far the colors spread apart, red one way and blue the other")
-                control("Blur", \.rgbSplitBlur, range: 0...400, unit: "px", decimals: 0, logarithmic: false)
-                    .help("Smear the split into streaks along its direction")
-                if !settings.rgbSplitRadial {
-                    control("Angle", \.rgbSplitAngle, range: -180...180, unit: "°", decimals: 0, logarithmic: false)
-                        .help("Which way the colors spread")
-                }
-            case .lensEffects:
-                lensEffectsControls
-            case .rimLight:
-                rimLightControls
-            case .volumetricLight:
-                volumetricLightControls
-            case .motionBlur:
-                control("Angle", \.angle, range: -90...90, unit: "°", decimals: 0, logarithmic: false)
-                control("Distance", \.distance, range: 1...2000, unit: "px", decimals: 0, logarithmic: true)
-            case .addNoise:
-                control("Amount", \.amount, range: 0.1...400, unit: "%", decimals: 1, logarithmic: true)
-                HStack(spacing: 10) {
-                    Text("Distribution")
-                    CompositorSegmentedPicker("Distribution", selection: flag(\.gaussian),
-                                             options: [false, true]) {
-                        $0 ? Text("Gaussian") : Text("Uniform")
-                    }
-                }
-                Toggle("Monochromatic", isOn: flag(\.monochromatic))
-            case .dither:
-                ditherControls
-            case .scanlines:
-                scanlinesControls
-            case .vignette:
-                HStack(spacing: 10) {
-                    Text("Color").frame(width: labelWidth, alignment: .leading)
-                    Spacer()
-                    Button { session.openVignetteColorPicker() } label: {
-                        ColorSwatch(color: Color(.sRGB, red: settings.vignetteColor.red,
-                                                 green: settings.vignetteColor.green, blue: settings.vignetteColor.blue))
-                    }
-                    .buttonStyle(.plain)
-                    .help("Choose the vignette color")
-                }
-                control("Amount", \.vignetteAmount, range: 0...100, unit: "%", decimals: 0, logarithmic: false)
-                    .help("Blend the chosen color into the edges while keeping the center unchanged")
-                control("Midpoint", \.vignetteMidpoint, range: 0...100, unit: "%", decimals: 0, logarithmic: false)
-                control("Roundness", \.vignetteRoundness, range: -100...100, unit: "", decimals: 0, logarithmic: false)
-                control("Feather", \.vignetteFeather, range: 0...100, unit: "%", decimals: 0, logarithmic: false)
-                control("Highlights", \.vignetteHighlights, range: 0...100, unit: "%", decimals: 0, logarithmic: false)
-                    .help("Protect bright areas near the edge")
-            case .sharpen:
-                control("Amount", \.sharpenAmount, range: 0...300, unit: "%", decimals: 0, logarithmic: false)
-                    .help("How strongly edges and fine detail are brought out")
-                control("Radius", \.sharpenRadius, range: 0.1...20, unit: "px", decimals: 1, logarithmic: true)
-                    .help("How fine the detail it sharpens: small for crisp texture, larger for a punchier look")
-            case .reduceNoise:
-                control("Strength", \.reduceNoiseLuminance, range: 0...100, unit: "%", decimals: 0, logarithmic: false)
-                    .help("How much grain is smoothed from the picture's brightness")
-                control("Preserve Details", \.reduceNoiseDetail, range: 0...100, unit: "%", decimals: 0, logarithmic: false)
-                    .help("How much fine texture and edges are kept while the grain is smoothed")
-                control("Color Noise", \.reduceNoiseColor, range: 0...100, unit: "%", decimals: 0, logarithmic: false)
-                    .help("How much colored speckle is smoothed into the colors around it")
-            case .bloomGlow:
-                control("Amount", \.bloomAmount, range: 0...100, unit: "%", decimals: 0, logarithmic: false)
-                control("Radius", \.bloomRadius, range: 1...150, unit: "px", decimals: 0, logarithmic: true)
-            case .tonalContrast:
-                control("Amount", \.tonalAmount, range: 0...100, unit: "%", decimals: 0, logarithmic: false)
-                control("Shadows", \.tonalShadows, range: -100...100, unit: "%", decimals: 0, logarithmic: false)
-                control("Midtones", \.tonalMidtones, range: -100...100, unit: "%", decimals: 0, logarithmic: false)
-                control("Highlights", \.tonalHighlights, range: -100...100, unit: "%", decimals: 0, logarithmic: false)
-                control("Radius", \.tonalRadius, range: 1...100, unit: "px", decimals: 0, logarithmic: true)
-            case .lensCorrection:
-                control("Remove Distortion", \.distortion, range: -100...100, unit: "", decimals: 0, logarithmic: false)
-                Text("Positive straightens lines that bow outward (barrel); negative, lines that bow inward (pincushion).")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }
+            filterControls
+            effectControls
             // Not for an adjustment layer: its eye in the layers panel shows the picture without it.
             if session.adjustmentOriginal == nil {
                 Toggle("Preview", isOn: Binding(get: { edit?.preview ?? true },
@@ -261,6 +87,199 @@ struct FilterSheet: View {
             session.previewRimLightColor()
             session.previewVolumetricLightColor()
             session.previewDitherColor()
+        }
+    }
+
+    /// The filter's own controls, in two halves. One 25-way `switch` in the body is a view body
+    /// large enough that this project's Intel build took the compiler down while generating code
+    /// for it; two smaller ones, each contributing nothing for the kinds it does not handle, build
+    /// fine and look the same.
+    @ViewBuilder private var filterControls: some View {
+        switch edit?.kind ?? .gaussianBlur {
+        case .curves:
+            CurvesControls(settings: Binding(get: { settings.curves }, set: { new in update { $0.curves = new } }))
+        case .exposure:
+            control("Exposure", \.exposure.exposure, range: ExposureSettings.exposureRange, unit: "", decimals: 2, logarithmic: false)
+            control("Offset", \.exposure.offset, range: ExposureSettings.offsetRange, unit: "", decimals: 4, logarithmic: false)
+            control("Gamma", \.exposure.gamma, range: ExposureSettings.gammaRange, unit: "", decimals: 2, logarithmic: true)
+        case .gradientMap:
+            GradientMapControls(settings: Binding(get: { settings.gradientMap }, set: { new in update { $0.gradientMap = new } }),
+                                pick: { session.openGradientMapColorPicker(highlights: $0) })
+        case .blackWhite:
+            // Each slider says how bright that family of colors becomes, as Photoshop's do.
+            control("Reds", \.blackWhite.reds, range: BlackWhiteSettings.range, unit: "%", decimals: 0, logarithmic: false, track: .luminance(0))
+            control("Yellows", \.blackWhite.yellows, range: BlackWhiteSettings.range, unit: "%", decimals: 0, logarithmic: false, track: .luminance(60))
+            control("Greens", \.blackWhite.greens, range: BlackWhiteSettings.range, unit: "%", decimals: 0, logarithmic: false, track: .luminance(120))
+            control("Cyans", \.blackWhite.cyans, range: BlackWhiteSettings.range, unit: "%", decimals: 0, logarithmic: false, track: .luminance(180))
+            control("Blues", \.blackWhite.blues, range: BlackWhiteSettings.range, unit: "%", decimals: 0, logarithmic: false, track: .luminance(240))
+            control("Magentas", \.blackWhite.magentas, range: BlackWhiteSettings.range, unit: "%", decimals: 0, logarithmic: false, track: .luminance(300))
+            Toggle("Tint", isOn: flag(\.blackWhite.tint))
+                .help("Color the result while keeping its tones, for a sepia or a cyanotype")
+            if settings.blackWhite.tint {
+                control("Hue", \.blackWhite.tintHue, range: 0...360, unit: "°", decimals: 0, logarithmic: false, track: .plain)
+                control("Saturation", \.blackWhite.tintSaturation, range: 0...100, unit: "%", decimals: 0, logarithmic: false,
+                        track: .saturation(settings.blackWhite.tintHue))
+            }
+        case .cameraRaw:
+            CameraRawControls(session: session)
+                .frame(maxHeight: .infinity, alignment: .top)
+        case .colorBalance:
+            Text("Shadows").font(.headline)
+            control("Cyan / Red", \.colorBalance.shadowCyanRed, range: ColorBalanceSettings.range, unit: "", decimals: 0, logarithmic: false, track: Self.cyanRedTrack)
+            control("Magenta / Green", \.colorBalance.shadowMagentaGreen, range: ColorBalanceSettings.range, unit: "", decimals: 0, logarithmic: false, track: Self.magentaGreenTrack)
+            control("Yellow / Blue", \.colorBalance.shadowYellowBlue, range: ColorBalanceSettings.range, unit: "", decimals: 0, logarithmic: false, track: Self.yellowBlueTrack)
+            Text("Midtones").font(.headline)
+            control("Cyan / Red", \.colorBalance.midCyanRed, range: ColorBalanceSettings.range, unit: "", decimals: 0, logarithmic: false, track: Self.cyanRedTrack)
+            control("Magenta / Green", \.colorBalance.midMagentaGreen, range: ColorBalanceSettings.range, unit: "", decimals: 0, logarithmic: false, track: Self.magentaGreenTrack)
+            control("Yellow / Blue", \.colorBalance.midYellowBlue, range: ColorBalanceSettings.range, unit: "", decimals: 0, logarithmic: false, track: Self.yellowBlueTrack)
+            Text("Highlights").font(.headline)
+            control("Cyan / Red", \.colorBalance.highlightCyanRed, range: ColorBalanceSettings.range, unit: "", decimals: 0, logarithmic: false, track: Self.cyanRedTrack)
+            control("Magenta / Green", \.colorBalance.highlightMagentaGreen, range: ColorBalanceSettings.range, unit: "", decimals: 0, logarithmic: false, track: Self.magentaGreenTrack)
+            control("Yellow / Blue", \.colorBalance.highlightYellowBlue, range: ColorBalanceSettings.range, unit: "", decimals: 0, logarithmic: false, track: Self.yellowBlueTrack)
+            Toggle("Preserve Luminosity", isOn: flag(\.colorBalance.preserveLuminosity))
+                .help("Put each pixel's brightness back afterwards, so only the color moves")
+        case .grain:
+            control("Amount", \.grain.amount, range: GrainSettings.amountRange, unit: "", decimals: 0, logarithmic: false)
+            control("Size", \.grain.size, range: GrainSettings.sizeRange, unit: "px", decimals: 1, logarithmic: true)
+            control("Roughness", \.grain.roughness, range: GrainSettings.roughnessRange, unit: "", decimals: 0, logarithmic: false)
+        case .removeBackground:
+            Text("Hide the background behind a layer mask, keeping the foreground subjects. The pixels stay, so the background can be painted back at any time.")
+                .fixedSize(horizontal: false, vertical: true)
+            CompositorSegmentedPicker("Quality", selection: Binding(get: { settings.backgroundQuality },
+                                                 set: { new in update { $0.backgroundQuality = new } }),
+                                     options: BackgroundQuality.allCases) {
+                Text($0.rawValue)
+            }
+            .help("Basic is quick; Advanced refines the mask against the layer's own detail, for hair and fur")
+            if settings.backgroundQuality == .advanced {
+                control("Refine", \.refineEdges, range: 0...40, unit: "px", decimals: 0, logarithmic: false)
+                    .help("Pull the mask onto the image's own edges, which recovers hair and fur")
+                control("Contrast", \.matteContrast, range: 0...100, unit: "%", decimals: 0, logarithmic: false)
+                    .help("Clear the haze that leaves background showing through thin areas")
+                control("Shift Edge", \.shiftEdge, range: -10...10, unit: "px", decimals: 0, logarithmic: false)
+                    .help("Shrink the mask to drop the rim of background color around the subject, or grow it")
+            }
+        case .contentAwareFill:
+            Text("Fill the selection using surrounding pixels from this layer.")
+                .fixedSize(horizontal: false, vertical: true)
+        default:
+            EmptyView()
+        }
+    }
+
+    @ViewBuilder private var effectControls: some View {
+        switch edit?.kind ?? .gaussianBlur {
+        case .gaussianBlur:
+            control("Radius", \.radius, range: 0.1...250, unit: "px", decimals: 1, logarithmic: true)
+            Toggle("Preserve Transparency", isOn: flag(\.preserveTransparency))
+                .help("Blur only the colors, keeping the layer's outline and transparency as they are")
+        case .progressiveBlur:
+            Text("Click and drag two points on canvas")
+                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 10) {
+                Text("Shape")
+                CompositorSegmentedPicker("Shape", selection: flag(\.progressiveRadial),
+                                         options: [false, true]) {
+                    $0 ? Text("Radial") : Text("Linear")
+                }.fixedSize()
+                .help("Linear blurs along the line; Radial keeps the start sharp and blurs outwards")
+            }
+            control("From", \.progressiveFrom, range: 0...250, unit: "px", decimals: 1, logarithmic: false)
+                .help("The blur where the line starts")
+            control("To", \.progressiveTo, range: 0...250, unit: "px", decimals: 1, logarithmic: false)
+                .help("The blur where the line ends, and past it")
+            Toggle("Invert", isOn: flag(\.progressiveInverted))
+                .help("Swap From and To: blur the start and sharpen toward the end")
+        case .rgbSplit:
+            HStack(spacing: 10) {
+                Text("Shape")
+                CompositorSegmentedPicker("Shape", selection: flag(\.rgbSplitRadial),
+                                         options: [false, true]) {
+                    $0 ? Text("Radial") : Text("Linear")
+                }.fixedSize()
+                .help("Linear splits along one direction; Radial splits outwards from a center, sharp there")
+            }
+            if settings.rgbSplitRadial {
+                Text("Click or drag on the canvas to move the center")
+                    .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            control("Distance", \.rgbSplitDistance, range: 0...200, unit: "px", decimals: 0, logarithmic: false)
+                .help("How far the colors spread apart, red one way and blue the other")
+            control("Blur", \.rgbSplitBlur, range: 0...400, unit: "px", decimals: 0, logarithmic: false)
+                .help("Smear the split into streaks along its direction")
+            if !settings.rgbSplitRadial {
+                control("Angle", \.rgbSplitAngle, range: -180...180, unit: "°", decimals: 0, logarithmic: false)
+                    .help("Which way the colors spread")
+            }
+        case .lensEffects:
+            lensEffectsControls
+        case .rimLight:
+            rimLightControls
+        case .volumetricLight:
+            volumetricLightControls
+        case .motionBlur:
+            control("Angle", \.angle, range: -90...90, unit: "°", decimals: 0, logarithmic: false)
+            control("Distance", \.distance, range: 1...2000, unit: "px", decimals: 0, logarithmic: true)
+        case .addNoise:
+            control("Amount", \.amount, range: 0.1...400, unit: "%", decimals: 1, logarithmic: true)
+            HStack(spacing: 10) {
+                Text("Distribution")
+                CompositorSegmentedPicker("Distribution", selection: flag(\.gaussian),
+                                         options: [false, true]) {
+                    $0 ? Text("Gaussian") : Text("Uniform")
+                }
+            }
+            Toggle("Monochromatic", isOn: flag(\.monochromatic))
+        case .dither:
+            ditherControls
+        case .scanlines:
+            scanlinesControls
+        case .vignette:
+            HStack(spacing: 10) {
+                Text("Color").frame(width: labelWidth, alignment: .leading)
+                Spacer()
+                Button { session.openVignetteColorPicker() } label: {
+                    ColorSwatch(color: Color(.sRGB, red: settings.vignetteColor.red,
+                                             green: settings.vignetteColor.green, blue: settings.vignetteColor.blue))
+                }
+                .buttonStyle(.plain)
+                .help("Choose the vignette color")
+            }
+            control("Amount", \.vignetteAmount, range: 0...100, unit: "%", decimals: 0, logarithmic: false)
+                .help("Blend the chosen color into the edges while keeping the center unchanged")
+            control("Midpoint", \.vignetteMidpoint, range: 0...100, unit: "%", decimals: 0, logarithmic: false)
+            control("Roundness", \.vignetteRoundness, range: -100...100, unit: "", decimals: 0, logarithmic: false)
+            control("Feather", \.vignetteFeather, range: 0...100, unit: "%", decimals: 0, logarithmic: false)
+            control("Highlights", \.vignetteHighlights, range: 0...100, unit: "%", decimals: 0, logarithmic: false)
+                .help("Protect bright areas near the edge")
+        case .sharpen:
+            control("Amount", \.sharpenAmount, range: 0...300, unit: "%", decimals: 0, logarithmic: false)
+                .help("How strongly edges and fine detail are brought out")
+            control("Radius", \.sharpenRadius, range: 0.1...20, unit: "px", decimals: 1, logarithmic: true)
+                .help("How fine the detail it sharpens: small for crisp texture, larger for a punchier look")
+        case .reduceNoise:
+            control("Strength", \.reduceNoiseLuminance, range: 0...100, unit: "%", decimals: 0, logarithmic: false)
+                .help("How much grain is smoothed from the picture's brightness")
+            control("Preserve Details", \.reduceNoiseDetail, range: 0...100, unit: "%", decimals: 0, logarithmic: false)
+                .help("How much fine texture and edges are kept while the grain is smoothed")
+            control("Color Noise", \.reduceNoiseColor, range: 0...100, unit: "%", decimals: 0, logarithmic: false)
+                .help("How much colored speckle is smoothed into the colors around it")
+        case .bloomGlow:
+            control("Amount", \.bloomAmount, range: 0...100, unit: "%", decimals: 0, logarithmic: false)
+            control("Radius", \.bloomRadius, range: 1...150, unit: "px", decimals: 0, logarithmic: true)
+        case .tonalContrast:
+            control("Amount", \.tonalAmount, range: 0...100, unit: "%", decimals: 0, logarithmic: false)
+            control("Shadows", \.tonalShadows, range: -100...100, unit: "%", decimals: 0, logarithmic: false)
+            control("Midtones", \.tonalMidtones, range: -100...100, unit: "%", decimals: 0, logarithmic: false)
+            control("Highlights", \.tonalHighlights, range: -100...100, unit: "%", decimals: 0, logarithmic: false)
+            control("Radius", \.tonalRadius, range: 1...100, unit: "px", decimals: 0, logarithmic: true)
+        case .lensCorrection:
+            control("Remove Distortion", \.distortion, range: -100...100, unit: "", decimals: 0, logarithmic: false)
+            Text("Positive straightens lines that bow outward (barrel); negative, lines that bow inward (pincushion).")
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        
+        default:
+            EmptyView()
         }
     }
 
